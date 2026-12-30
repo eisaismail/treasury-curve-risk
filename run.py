@@ -1,0 +1,86 @@
+import csv
+import sqlite3
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from urllib.request import urlopen
+
+from risk.backtest import evaluate
+
+
+def read_series(name, raw):
+    records = csv.reader(raw.decode("utf-8-sig").splitlines())
+    if next(records) != ["observation_date", name]:
+        raise ValueError(f"Unexpected columns for {name}")
+    values = {}
+    previous = date.min
+    for day, value in records:
+        current = date.fromisoformat(day)
+        if current <= previous:
+            raise ValueError(f"Unordered or duplicate date {day}")
+        previous = current
+        if value not in ("", "."):
+            bp = Decimal(value) * 100
+            if not bp.is_finite() or bp != bp.to_integral_value():
+                raise ValueError(f"Unexpected precision on {day}")
+            values[day] = int(bp)
+    return values
+
+
+def align(short, long):
+    dates = sorted(short.keys() & long.keys())
+    if not dates or max(short) != max(long):
+        raise ValueError("Wait for both releases before publishing")
+    return [(d, short[d], long[d], long[d] - short[d]) for d in dates]
+
+
+def episodes(rows):
+    db = sqlite3.connect(":memory:")
+    try:
+        db.execute("CREATE TABLE curve(day TEXT PRIMARY KEY, y2 INT, y10 INT, spread INT)")
+        db.executemany("INSERT INTO curve VALUES(?,?,?,?)", rows)
+        return db.execute(Path("inversions/episodes.sql").read_text()).fetchall()
+    finally:
+        db.close()
+
+
+def report(rows):
+    runs = episodes(rows)
+    day, short, long, spread = rows[-1]
+    lines = [
+        f"# Treasury curve through {day}", "",
+        f"{len(rows):,} paired observations since {rows[0][0]}. "
+        f"The two-year yield was {short/100:.2f}% and the ten-year yield was "
+        f"{long/100:.2f}%. The spread was {spread:+d} bp, "
+        f"a change of {spread-rows[-2][3]:+d} bp since {rows[-2][0]}.", "",
+        "## Absolute spread moves", "",
+        "Window | First test | Tests | Above limit | Rate | Last limit (bp)",
+        "---:|---|---:|---:|---:|---:",
+    ]
+    for window in (63, 252, 504):
+        scores = list(evaluate(rows, window))
+        hits = sum(s[3] for s in scores)
+        lines.append(f"{window} | {scores[0][0]} | {len(scores):,} | {hits:,} | "
+                     f"{hits/len(scores):.2%} | {scores[-1][2]}")
+    lines.extend(["", "## Five longest inversions by observation count", "",
+                  f"{len(runs)} runs observed. The latest started on "
+                  f"{max(runs)[0]} and is marked {max(runs)[4]}.", "",
+                  "Start | Last negative | Observations | Trough (bp) | Status",
+                  "---|---|---:|---:|---"])
+    lines.extend(" | ".join(map(str, r)) for r in runs[:5])
+    return "\n".join(lines) + "\n"
+
+
+if __name__ == "__main__":
+    series = []
+    for name in ("DGS2", "DGS10"):
+        with urlopen(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={name}",
+                     timeout=45) as response:
+            series.append(read_series(name, response.read()))
+    rows = align(*series)
+    result = report(rows)
+    for name, values in zip(("DGS2", "DGS10"), series):
+        print(name, len(values), "unpaired", len(values) - len(rows))
+    Path("reports").mkdir(exist_ok=True)
+    Path("reports/latest.md").write_text(result, encoding="utf-8")
+    print(result)

@@ -1,1 +1,49 @@
-# treasury-curve-risk
+# US Treasury curve research
+
+Two studies share a daily series of ten-year minus two-year Treasury yields.
+[Read the latest results](reports/latest.md).
+
+## How often does the curve move beyond a historical limit?
+
+[risk/backtest.py](risk/backtest.py) compares each absolute change in the spread
+with the 95th percentile of the preceding 63, 252 or 504 observed changes.
+The rank is rounded up. Ties stay inside the limit. Each forecast excludes
+the move it scores. Integer basis points produce many ties, so a 5% breach
+rate is only a reference. Windows have different start dates. These are
+yield movements, not portfolio losses or trading returns.
+
+## How long do inversions last?
+
+[inversions/episodes.sql](inversions/episodes.sql) groups consecutive negative
+spreads with a cumulative count of nonnegative observations. A flat day
+ends an inversion. The longest observed run lasted 537 paired observations
+from July 2022 to August 2024. The end date in the table is the last
+negative reading. Missing days cannot establish whether a run continued.
+
+## Reproduce
+
+From the repository root with Python 3.12 and internet access, run
+
+    python run.py
+    python -m unittest -v
+
+[run.py](run.py) fetches Federal Reserve Board H.15 series
+[DGS2](https://fred.stlouisfed.org/series/DGS2) and
+[DGS10](https://fred.stlouisfed.org/series/DGS10) via FRED, Federal Reserve
+Bank of St. Louis. One percentage point equals 100 basis points. Only dates
+with both yields enter SQLite. No forward filling. The program checks
+dates and precision and stops if the latest releases are out of sync.
+Adjacent observations can span weekends or holidays.
+
+Tests download the published series again, compare SQL against Python
+grouping and replay the report through its stated cutoff. Revisions may
+change past results. Run tests before refreshing to detect those changes.
+The backtest uses current historical data and cannot recover earlier vintages.
+
+## Maintenance
+
+The daily review runs outside GitHub at 18:00 Europe/Dublin. Check the
+source dates, review the report diff and rerun tests before publishing.
+Monday compares backtests, Tuesday checks inputs, Wednesday examines risk,
+Thursday reviews SQL findings and Friday covers engineering. Weekends
+focus on replication and documenting limitations. Skip unchanged outputs.

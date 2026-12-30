@@ -1,0 +1,50 @@
+import itertools
+import unittest
+from pathlib import Path
+from urllib.request import urlopen
+
+from run import align, episodes, evaluate, read_series, report
+
+
+def series(name):
+    with urlopen(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={name}",
+                 timeout=45) as response:
+        return read_series(name, response.read())
+
+
+class TreasuryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.rows = align(series("DGS2"), series("DGS10"))
+
+    def test_published_yields(self):
+        self.assertIn(("2023-07-03", 494, 386, -108), self.rows)
+        self.assertEqual(self.rows[0], ("1976-06-01", 726, 794, 68))
+
+    def test_holiday_excluded(self):
+        self.assertNotIn("2023-12-25", {r[0] for r in self.rows})
+
+    def test_sql_matches_consecutive_negative_groups(self):
+        expected = []
+        for negative, group in itertools.groupby(self.rows, lambda r: r[3] < 0):
+            if negative:
+                run = list(group)
+                expected.append((run[0][0], run[-1][0], len(run), min(r[3] for r in run)))
+        self.assertCountEqual(expected, [r[:4] for r in episodes(self.rows)])
+
+    def test_window_excludes_scored_move(self):
+        scores = list(evaluate(self.rows))
+        self.assertEqual(len(scores), len(self.rows) - 253)
+        for i in range(0, len(scores), 83):
+            past = self.rows[i:i+253]
+            moves = [abs(a[3]-b[3]) for a, b in zip(past, past[1:])]
+            day, move, limit, hit = scores[i]
+            self.assertEqual(day, self.rows[i+253][0])
+            self.assertLess(sum(m < limit for m in moves), 0.95 * 252)
+            self.assertGreaterEqual(sum(m <= limit for m in moves), 0.95 * 252)
+            self.assertEqual(hit, move > limit)
+
+    def test_committed_report_replays_to_cutoff(self):
+        saved = Path("reports/latest.md").read_text()
+        cutoff = saved.splitlines()[0].split()[-1]
+        self.assertEqual(report([r for r in self.rows if r[0] <= cutoff]), saved)
