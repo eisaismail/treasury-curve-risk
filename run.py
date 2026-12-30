@@ -5,7 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.request import urlopen
 
-from risk.backtest import evaluate
+from risk.backtest import breach_clusters, evaluate
 
 
 def read_series(name, raw):
@@ -57,11 +57,27 @@ def report(rows):
         "Window | First test | Tests | Above limit | Rate | Last limit (bp)",
         "---:|---|---:|---:|---:|---:",
     ]
-    for window in (63, 252, 504):
-        scores = list(evaluate(rows, window))
+    scores_by_window = {window: list(evaluate(rows, window)) for window in (63, 252, 504)}
+    for window, scores in scores_by_window.items():
         hits = sum(s[3] for s in scores)
         lines.append(f"{window} | {scores[0][0]} | {len(scores):,} | {hits:,} | "
                      f"{hits/len(scores):.2%} | {scores[-1][2]}")
+    clusters = list(breach_clusters(scores_by_window[252]))
+    repeated = sum(count for _, _, count, _ in clusters if count > 1)
+    lines.extend([
+        "", "## Consecutive breaches of the 252-observation limit", "",
+        f"{len(clusters):,} runs, with {repeated:,} breaches in runs of two or more.",
+        "A run follows consecutive scored observations across weekends or holidays.",
+        "The table ranks the five longest multi-breach runs by length, breaking ties",
+        "by peak excess above the daily limit and then by earliest start.", "",
+        "Start | Last breach | Breaches | Peak excess (bp)",
+        "---|---|---:|---:",
+    ])
+    longest = sorted(
+        (run for run in clusters if run[2] > 1),
+        key=lambda run: (-run[2], -run[3], run[0]),
+    )
+    lines.extend(" | ".join(map(str, run)) for run in longest[:5])
     lines.extend(["", "## Five longest inversions by observation count", "",
                   f"{len(runs)} runs observed. The latest started on "
                   f"{max(runs)[0]} and is marked {max(runs)[4]}.", "",
