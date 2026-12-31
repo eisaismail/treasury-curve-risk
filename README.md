@@ -22,8 +22,11 @@ between the observed absolute move and its date-specific limit in a run.
 [inversions/episodes.sql](inversions/episodes.sql) groups consecutive negative
 spreads with a cumulative count of nonnegative observations. A flat day
 ends an inversion. The longest observed run lasted 537 paired observations
-from July 2022 to August 2024. The end date in the table is the last
-negative reading. Missing days cannot establish whether a run continued.
+from July 2022 to August 2024. The table shows both the last negative reading
+and the first observed nonnegative spread. The trough date is the earliest
+observation at the episode's minimum spread. An episode is ongoing if the
+last paired observation still has a negative spread. Missing days cannot
+establish whether a run continued.
 
 ## Reproduce
 

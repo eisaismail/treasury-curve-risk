@@ -78,12 +78,26 @@ def report(rows):
         key=lambda run: (-run[2], -run[3], run[0]),
     )
     lines.extend(" | ".join(map(str, run)) for run in longest[:5])
-    lines.extend(["", "## Five longest inversions by observation count", "",
-                  f"{len(runs)} runs observed. The latest started on "
-                  f"{max(runs)[0]} and is marked {max(runs)[4]}.", "",
-                  "Start | Last negative | Observations | Trough (bp) | Status",
-                  "---|---|---:|---:|---"])
-    lines.extend(" | ".join(map(str, r)) for r in runs[:5])
+    lines.extend(["", "## Inversion episodes", ""])
+    if not runs:
+        lines.append("No negative spreads were observed.")
+        return "\n".join(lines) + "\n"
+    latest = max(runs, key=lambda run: run[0])
+    deepest = min(runs, key=lambda run: (run[3], run[5]))
+    latest_status = f"the first nonnegative observation was {latest[6]}" if latest[6] else (
+        "the spread was still negative at the cutoff"
+    )
+    lines.extend([
+        f"{len(runs)} episodes across {sum(run[2] for run in runs):,} inverted observations.",
+        f"The latest began on {latest[0]} and {latest_status}.",
+        f"The deepest spread was {deepest[3]} bp, first observed on {deepest[5]}.", "",
+        "### Five longest episodes by observation count", "",
+        "Start | Last negative | Observations | Trough (bp) | Trough date | First nonnegative | Status",
+        "---|---|---:|---:|---|---|---",
+    ])
+    for start, last_negative, count, trough, status, trough_day, first_nonnegative in runs[:5]:
+        lines.append(f"{start} | {last_negative} | {count} | {trough} | {trough_day} | "
+                     f"{first_nonnegative or '—'} | {status}")
     return "\n".join(lines) + "\n"
 
 
