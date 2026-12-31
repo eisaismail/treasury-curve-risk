@@ -12,6 +12,11 @@ the move it scores. Integer basis points produce many ties, so a 5% breach
 rate is only a reference. Windows have different start dates. These are
 yield movements, not portfolio losses or trading returns.
 
+The report also shows where breaches of the 252-observation limit cluster.
+A cluster continues through consecutive scored observations and ends at the
+first move at or below its limit. Peak excess measures the largest gap
+between the observed absolute move and its date-specific limit in a run.
+
 ## How long do inversions last?
 
 [inversions/episodes.sql](inversions/episodes.sql) groups consecutive negative

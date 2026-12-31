@@ -3,7 +3,8 @@ import unittest
 from pathlib import Path
 from urllib.request import urlopen
 
-from run import align, episodes, evaluate, read_series, report
+from risk.backtest import breach_clusters, evaluate
+from run import align, episodes, read_series, report
 
 
 def series(name):
@@ -43,6 +44,24 @@ class TreasuryTests(unittest.TestCase):
             self.assertLess(sum(m < limit for m in moves), 0.95 * 252)
             self.assertGreaterEqual(sum(m <= limit for m in moves), 0.95 * 252)
             self.assertEqual(hit, move > limit)
+
+    def test_clusters_partition_real_breaches(self):
+        scores = list(evaluate(self.rows))
+        clusters = list(breach_clusters(scores))
+        positions = {score[0]: i for i, score in enumerate(scores)}
+        clustered_days = []
+        for start, end, size, excess in clusters:
+            left, right = positions[start], positions[end]
+            run = scores[left:right + 1]
+            self.assertEqual(len(run), size)
+            self.assertEqual(max(score[1] - score[2] for score in run), excess)
+            if left:
+                self.assertFalse(scores[left - 1][3])
+            if right + 1 < len(scores):
+                self.assertFalse(scores[right + 1][3])
+            clustered_days.extend(score[0] for score in run)
+        self.assertEqual(clustered_days, [score[0] for score in scores if score[3]])
+        self.assertTrue(any(cluster[2] > 1 for cluster in clusters))
 
     def test_committed_report_replays_to_cutoff(self):
         saved = Path("reports/latest.md").read_text()
