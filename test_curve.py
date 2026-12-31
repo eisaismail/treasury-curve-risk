@@ -27,11 +27,22 @@ class TreasuryTests(unittest.TestCase):
 
     def test_sql_matches_consecutive_negative_groups(self):
         expected = []
+        following_day = {a[0]: b[0] for a, b in zip(self.rows, self.rows[1:])}
         for negative, group in itertools.groupby(self.rows, lambda r: r[3] < 0):
             if negative:
                 run = list(group)
-                expected.append((run[0][0], run[-1][0], len(run), min(r[3] for r in run)))
-        self.assertCountEqual(expected, [r[:4] for r in episodes(self.rows)])
+                trough = min(run, key=lambda row: row[3])
+                first_nonnegative = following_day.get(run[-1][0])
+                status = "ended" if first_nonnegative else "ongoing"
+                expected.append((run[0][0], run[-1][0], len(run), trough[3],
+                                 status, trough[0], first_nonnegative))
+        self.assertEqual(sorted(expected, key=lambda run: (-run[2], run[0])), episodes(self.rows))
+
+    def test_sql_inversion_still_open_at_historical_cutoff(self):
+        rows = [r for r in self.rows if r[0] <= "2024-08-26"]
+        latest = max(episodes(rows), key=lambda run: run[0])
+        self.assertEqual(latest, ("2022-07-06", "2024-08-26", 537, -108,
+                                  "ongoing", "2023-07-03", None))
 
     def test_window_excludes_scored_move(self):
         scores = list(evaluate(self.rows))
