@@ -101,6 +101,15 @@ def report(rows):
     return "\n".join(lines) + "\n"
 
 
+def verify_published_report(rows, published):
+    cutoff = published.splitlines()[0].split()[-1]
+    historical = [row for row in rows if row[0] <= cutoff]
+    if not historical or historical[-1][0] != cutoff:
+        raise ValueError(f"FRED is missing the published cutoff {cutoff}; report kept")
+    if report(historical) != published:
+        raise ValueError(f"Report replay differs through {cutoff}; report kept")
+
+
 if __name__ == "__main__":
     series = []
     for name in ("DGS2", "DGS10"):
@@ -108,9 +117,12 @@ if __name__ == "__main__":
                      timeout=45) as response:
             series.append(read_series(name, response.read()))
     rows = align(*series)
+    output = Path("reports/latest.md")
+    if output.exists():
+        verify_published_report(rows, output.read_text(encoding="utf-8"))
     result = report(rows)
     for name, values in zip(("DGS2", "DGS10"), series):
         print(name, len(values), "unpaired", len(values) - len(rows))
-    Path("reports").mkdir(exist_ok=True)
-    Path("reports/latest.md").write_text(result, encoding="utf-8")
+    output.parent.mkdir(exist_ok=True)
+    output.write_text(result, encoding="utf-8")
     print(result)

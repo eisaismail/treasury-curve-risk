@@ -1,14 +1,14 @@
-# Treasury curve through 2026-12-29
+# Treasury curve through 2026-12-30
 
-12,640 paired observations since 1976-06-01. The two-year yield was 4.85% and the ten-year yield was 5.07%. The spread was +22 bp, a change of +3 bp since 2026-12-28.
+12,641 paired observations since 1976-06-01. The two-year yield was 4.83% and the ten-year yield was 5.06%. The spread was +23 bp, a change of +1 bp since 2026-12-29.
 
 ## Absolute spread moves
 
 Window | First test | Tests | Above limit | Rate | Last limit (bp)
 ---:|---|---:|---:|---:|---:
-63 | 1976-08-31 | 12,576 | 635 | 5.05% | 6
-252 | 1977-06-03 | 12,387 | 521 | 4.21% | 6
-504 | 1978-06-12 | 12,135 | 544 | 4.48% | 6
+63 | 1976-08-31 | 12,577 | 635 | 5.05% | 6
+252 | 1977-06-03 | 12,388 | 521 | 4.21% | 6
+504 | 1978-06-12 | 12,136 | 544 | 4.48% | 6
 
 ## Consecutive breaches of the 252-observation limit
 

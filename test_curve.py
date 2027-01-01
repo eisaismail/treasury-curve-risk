@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 from risk.backtest import breach_clusters, evaluate
-from run import align, episodes, read_series, report
+from run import align, episodes, read_series, report, verify_published_report
 
 
 def series(name):
@@ -75,6 +75,17 @@ class TreasuryTests(unittest.TestCase):
         self.assertTrue(any(cluster[2] > 1 for cluster in clusters))
 
     def test_committed_report_replays_to_cutoff(self):
-        saved = Path("reports/latest.md").read_text()
-        cutoff = saved.splitlines()[0].split()[-1]
-        self.assertEqual(report([r for r in self.rows if r[0] <= cutoff]), saved)
+        saved = Path("reports/latest.md").read_text(encoding="utf-8")
+        verify_published_report(self.rows, saved)
+
+    def test_refresh_rejects_stale_fred_response(self):
+        historical = [r for r in self.rows if r[0] <= "2024-08-27"]
+        self.assertEqual(historical[-1][0], "2024-08-27")
+        with self.assertRaisesRegex(ValueError, "missing the published cutoff 2024-08-27"):
+            verify_published_report(historical[:-1], report(historical))
+
+    def test_refresh_rejects_gap_before_cutoff(self):
+        historical = [r for r in self.rows if r[0] <= "2024-08-27"]
+        self.assertEqual(historical[-2][0], "2024-08-26")
+        with self.assertRaisesRegex(ValueError, "Report replay differs through 2024-08-27"):
+            verify_published_report(historical[:-2] + historical[-1:], report(historical))

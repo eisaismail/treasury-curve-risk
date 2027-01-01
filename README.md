@@ -43,10 +43,12 @@ with both yields enter SQLite. No forward filling. The program checks
 dates and precision and stops if the latest releases are out of sync.
 Adjacent observations can span weekends or holidays.
 
-Tests download the published series again, compare SQL against Python
-grouping and replay the report through its stated cutoff. Revisions may
-change past results. Run tests before refreshing to detect those changes.
-The backtest uses current historical data and cannot recover earlier vintages.
+Each refresh replays the saved report through its published cutoff before
+writing updated results. It stops if the cutoff is missing or the replay
+differs. Check source coverage and revisions before replacing a report that
+fails this check. Tests download the published series and compare SQL against
+Python grouping. The backtest uses current historical data and cannot recover
+earlier vintages or detect revisions that leave the report unchanged.
 
 ## Maintenance
 
