@@ -50,6 +50,18 @@ fails this check. Tests download the published series and compare SQL against
 Python grouping. The backtest uses current historical data and cannot recover
 earlier vintages or detect revisions that leave the report unchanged.
 
+## Cross-check the data feeds
+
+Run `python compare_treasury.py 2026` to compare FRED's 2-year and 10-year
+yields with the [U.S. Treasury daily par yield feed][treasury-xml]. The feed
+starts in 1990. The comparison checks each maturity in integer basis points,
+flags missing pairs and differing values through the earlier feed's last
+observation, and lists later dates separately. A difference within shared
+coverage returns exit status 1. This checks two publication feeds for the
+same underlying rates and leaves the FRED report untouched.
+
+[treasury-xml]: https://home.treasury.gov/treasury-daily-interest-rate-xml-feed
+
 ## Maintenance
 
 The daily review runs outside GitHub at 18:00 Europe/Dublin. Check the
